@@ -22,6 +22,7 @@ import { handleAddBot } from "./commands/addbot.js";
 import { handleRemoveBot } from "./commands/removebot.js";
 import { handleBots } from "./commands/bots.js";
 import { handleLog } from "./commands/log.js";
+import { handleProgress } from "./commands/progress.js";
 
 const PREFIX = process.env["BOT_PREFIX"] || "!";
 
@@ -89,6 +90,10 @@ const slashCommands = [
           { name: "Failed", value: "failed" }
         )
     ),
+
+  new SlashCommandBuilder()
+    .setName("progress")
+    .setDescription("Show a live campaign progress bar that updates every 10 seconds"),
 ].map((cmd) => cmd.toJSON());
 
 async function registerSlashCommands(token: string, clientId: string): Promise<void> {
@@ -124,6 +129,7 @@ async function handleSlash(
       | "sent" | "skipped" | "failed" | "all" | null;
     return handleLog(interaction, filter ?? "all");
   }
+  if (commandName === "progress") return handleProgress(interaction);
 }
 
 export async function startBot(): Promise<void> {
@@ -198,6 +204,7 @@ export async function startBot(): Promise<void> {
         const validFilters = ["sent", "skipped", "failed", "all"];
         return void handleLog(message, filter && validFilters.includes(filter) ? filter : "all");
       }
+      if (command === "progress") return void handleProgress(message);
     } catch (err) {
       logger.error({ err, command }, "Prefix command error");
       await message.reply("An error occurred.").catch(() => {});
