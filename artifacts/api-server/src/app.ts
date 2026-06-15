@@ -1,8 +1,6 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
-import { existsSync } from "fs";
-import path from "path";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
@@ -32,13 +30,5 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
-
-const dashboardDist = path.resolve(process.cwd(), "artifacts/dashboard/dist/public");
-if (existsSync(dashboardDist)) {
-  app.use(express.static(dashboardDist));
-  app.get("*", (_req, res) => {
-    res.sendFile(path.join(dashboardDist, "index.html"));
-  });
-}
 
 export default app;
