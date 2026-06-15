@@ -10,20 +10,20 @@ const helpEmbed = new EmbedBuilder()
   .setDescription("DM your old server members with your new server invite link. Run up to 4 bots in parallel.")
   .addFields(
     {
-      name: "**Setup**",
+      name: "Setup",
       value:
         "`/setinvite <link>` · `!setinvite <link>` — Set the new server invite URL *(Admin)*\n" +
         "`/setmessage <text>` · `!setmessage <text>` — Custom DM message, invite appended automatically *(Admin)*\n" +
         "`/addbot <token>` · `!addbot <token>` — Add a worker bot (up to 3 extra, message auto-deleted) *(Admin)*",
     },
     {
-      name: "**Campaign**",
+      name: "Campaign",
       value:
         "`/startdm` · `!startdm` — Start DMing all members in parallel *(Admin)*\n" +
         "`/stopdm` · `!stopdm` — Stop a running campaign *(Admin)*",
     },
     {
-      name: "**Status & Logs**",
+      name: "Status and Logs",
       value:
         "`/status` · `!status` — Live progress bar with ETA\n" +
         "`/bots` · `!bots` — Show all connected bots and their status\n" +
@@ -31,7 +31,7 @@ const helpEmbed = new EmbedBuilder()
         "`/help` · `!help` — Show this message",
     }
   )
-  .setFooter({ text: "Rate: ~1 DM/sec per bot · 4 bots = ~4× faster · ~10 min for 2000 members" });
+  .setFooter({ text: "Rate: ~1 DM/sec per bot — 4 bots = ~4x faster — ~10 min for 2000 members" });
 
 export async function handleHelp(
   ctx: ChatInputCommandInteraction | Message

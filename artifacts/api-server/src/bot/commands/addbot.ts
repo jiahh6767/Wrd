@@ -87,15 +87,15 @@ export async function handleAddBot(
   }
 
   const successMsg =
-    `✅ Worker bot **${botInfo.username}** (index ${state.workerTokens.length}) added successfully!\n` +
+    `Worker bot **${botInfo.username}** (index ${state.workerTokens.length}) added successfully.\n` +
     `Total bots active: **${state.workerTokens.length + 1}** (1 primary + ${state.workerTokens.length} workers)\n\n` +
-    `⚠️ Make sure **${botInfo.username}** is also invited to your old server, otherwise it cannot DM members.`;
+    `Note: Make sure **${botInfo.username}** is also invited to your old server, otherwise it cannot DM members.`;
 
   if (ctx instanceof Message) {
     await ctx.author.send(successMsg).catch(() => {
       if (ctx.channel && "send" in ctx.channel) {
         void (ctx.channel as { send(m: string): Promise<unknown> })
-          .send(`✅ Worker bot **${botInfo.username}** added. (Token hidden for security — check DMs for details.)`);
+          .send(`Worker bot **${botInfo.username}** added. (Token hidden for security — check DMs for details.)`);
       }
     });
   } else {

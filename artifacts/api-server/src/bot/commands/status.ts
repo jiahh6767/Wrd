@@ -32,29 +32,31 @@ export async function handleStatus(
         value: state.inviteLink ? `<${state.inviteLink}>` : "*Not set*",
       });
   } else {
-    const statusEmoji: Record<string, string> = {
-      running: "🟢",
-      stopped: "🔴",
-      completed: "✅",
-      idle: "⚪",
+    const statusLabel: Record<string, string> = {
+      running: "RUNNING",
+      stopped: "STOPPED",
+      completed: "COMPLETED",
+      idle: "IDLE",
     };
 
     const pct =
-      stats.total > 0 ? Math.round(((stats.sent + stats.failed + stats.skipped) / stats.total) * 100) : 0;
+      stats.total > 0
+        ? Math.round(((stats.sent + stats.failed + stats.skipped) / stats.total) * 100)
+        : 0;
 
     const bar = buildProgressBar(pct);
 
     embed
       .setDescription(
-        `${statusEmoji[stats.status] ?? "⚪"} **${stats.status.toUpperCase()}**\n\n${bar} ${pct}%`
+        `**${statusLabel[stats.status] ?? stats.status.toUpperCase()}**\n\n${bar} ${pct}%`
       )
       .addFields(
         { name: "Total Members", value: String(stats.total), inline: true },
-        { name: "✅ Sent", value: String(stats.sent), inline: true },
-        { name: "⏭️ Skipped (DMs off)", value: String(stats.skipped), inline: true },
-        { name: "❌ Failed", value: String(stats.failed), inline: true },
+        { name: "Sent", value: String(stats.sent), inline: true },
+        { name: "Skipped (DMs off)", value: String(stats.skipped), inline: true },
+        { name: "Failed", value: String(stats.failed), inline: true },
         {
-          name: "⏱️ Elapsed",
+          name: "Elapsed",
           value: formatDuration(stats.startedAt, stats.finishedAt),
           inline: true,
         },

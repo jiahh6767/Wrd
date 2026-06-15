@@ -27,13 +27,13 @@ export async function handleBots(
   if (primaryToken) {
     fields.push({
       name: "Bot 1 (Primary)",
-      value: "🟢 Online — handles commands + DM chunk",
+      value: "Online — handles commands + DM chunk",
       inline: false,
     });
   } else {
     fields.push({
       name: "Bot 1 (Primary)",
-      value: "🔴 DISCORD_BOT_TOKEN not set",
+      value: "OFFLINE — DISCORD_BOT_TOKEN not set",
       inline: false,
     });
   }
@@ -43,8 +43,8 @@ export async function handleBots(
     fields.push({
       name: `Bot ${i + 2} (Worker ${i + 1})`,
       value: worker
-        ? `🟢 Online — **${worker.tag}**`
-        : "🔴 Offline (restart to reconnect)",
+        ? `Online — **${worker.tag}**`
+        : "Offline (restart to reconnect)",
       inline: false,
     });
   }

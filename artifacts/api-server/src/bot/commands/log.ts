@@ -5,10 +5,10 @@ import {
 } from "discord.js";
 import { readRecentLog } from "../invite-log.js";
 
-const STATUS_EMOJI: Record<string, string> = {
-  sent: "✅",
-  skipped: "⏭️",
-  failed: "❌",
+const STATUS_LABEL: Record<string, string> = {
+  sent: "[sent]",
+  skipped: "[skip]",
+  failed: "[fail]",
 };
 
 export async function handleLog(
@@ -40,8 +40,8 @@ export async function handleLog(
         hour12: false,
       });
       const bot = `B${e.botIndex + 1}`;
-      const emoji = STATUS_EMOJI[e.status] ?? "•";
-      return `${emoji} \`${time}\` [${bot}] **${e.username}**${e.error ? ` — \`${e.error.slice(0, 40)}\`` : ""}`;
+      const label = STATUS_LABEL[e.status] ?? "[?]";
+      return `${label} \`${time}\` [${bot}] **${e.username}**${e.error ? ` — \`${e.error.slice(0, 40)}\`` : ""}`;
     });
 
     const body = lines.join("\n");
@@ -58,7 +58,7 @@ export async function handleLog(
     const failed = entries.filter((e) => e.status === "failed").length;
 
     embed.setFooter({
-      text: `Total logged: ${total} | ✅ ${sent} sent · ⏭️ ${skipped} skipped · ❌ ${failed} failed${shown.length < filtered.length ? ` | Showing last 25 of ${filtered.length}` : ""}`,
+      text: `Total logged: ${total} | ${sent} sent, ${skipped} skipped, ${failed} failed${shown.length < filtered.length ? ` | Showing last 25 of ${filtered.length}` : ""}`,
     });
   }
 

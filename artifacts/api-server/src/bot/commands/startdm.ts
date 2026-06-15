@@ -7,7 +7,7 @@ import {
 } from "discord.js";
 import { loadState } from "../storage.js";
 import { startCampaign, isRunning } from "../campaign.js";
-import { getWorkerClients, getWorkerCount } from "../workers.js";
+import { getWorkerClients } from "../workers.js";
 import { logger } from "../../lib/logger.js";
 
 export async function handleStartDm(
@@ -57,7 +57,7 @@ export async function handleStartDm(
   const eta = Math.ceil((2000 / totalBots) * 1.2 / 60);
 
   const msg =
-    `🚀 **Starting DM campaign!**\n` +
+    `**Starting DM campaign**\n` +
     `Invite link: <${state.inviteLink}>\n` +
     `Active bots: **${totalBots}** (${workerClients.length > 0 ? `1 primary + ${workerClients.length} worker(s)` : "1 primary only — use \`/addbot\` to add more"})\n` +
     `Estimated time for 2000 members: **~${eta} min**\n\n` +
@@ -71,7 +71,7 @@ export async function handleStartDm(
       logger.error({ err }, "Campaign error");
       if (ctx.channel && "send" in ctx.channel) {
         ctx.channel
-          .send(`❌ Campaign error: ${err instanceof Error ? err.message : String(err)}`)
+          .send(`Campaign error: ${err instanceof Error ? err.message : String(err)}`)
           .catch(() => {});
       }
     }
