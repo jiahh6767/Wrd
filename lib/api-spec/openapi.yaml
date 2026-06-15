@@ -1,22 +1,22 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Bot Dashboard API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: bot
+    description: Bot management
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +24,313 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /bot/status:
+    get:
+      operationId: getBotStatus
+      tags: [bot]
+      summary: Get full bot status
+      responses:
+        "200":
+          description: Bot status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotStatus"
+
+  /bot/invite-link:
+    post:
+      operationId: setInviteLink
+      tags: [bot]
+      summary: Set the new server invite link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteLinkInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+        "400":
+          description: Invalid link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /bot/message:
+    post:
+      operationId: setCustomMessage
+      tags: [bot]
+      summary: Set custom DM message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomMessageInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /bot/bots:
+    get:
+      operationId: listBots
+      tags: [bot]
+      summary: List all connected bots
+      responses:
+        "200":
+          description: Bot list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotList"
+    post:
+      operationId: addBot
+      tags: [bot]
+      summary: Add a worker bot by token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddBotInput"
+      responses:
+        "200":
+          description: Bot added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+        "400":
+          description: Invalid token or limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /bot/bots/{index}:
+    delete:
+      operationId: removeBot
+      tags: [bot]
+      summary: Remove a worker bot by index (1-based)
+      parameters:
+        - name: index
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+        "400":
+          description: Invalid index
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /bot/campaign/start:
+    post:
+      operationId: startCampaignApi
+      tags: [bot]
+      summary: Start the DM campaign
+      responses:
+        "200":
+          description: Campaign started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+        "400":
+          description: Cannot start
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /bot/campaign/stop:
+    post:
+      operationId: stopCampaignApi
+      tags: [bot]
+      summary: Stop the running DM campaign
+      responses:
+        "200":
+          description: Campaign stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionResult"
+
+  /bot/log:
+    get:
+      operationId: getLog
+      tags: [bot]
+      summary: Get recent DM invite log
+      parameters:
+        - name: filter
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [all, sent, skipped, failed]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Log entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogResponse"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ActionResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+
+    CampaignStats:
+      type: object
+      required: [total, sent, failed, skipped, startedAt, status]
+      properties:
+        total:
+          type: integer
+        sent:
+          type: integer
+        failed:
+          type: integer
+        skipped:
+          type: integer
+        startedAt:
+          type: string
+        finishedAt:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [idle, running, stopped, completed]
+
+    BotInfo:
+      type: object
+      required: [index, label, online]
+      properties:
+        index:
+          type: integer
+        label:
+          type: string
+        tag:
+          type: ["string", "null"]
+        online:
+          type: boolean
+        isPrimary:
+          type: boolean
+
+    BotList:
+      type: object
+      required: [bots, totalConfigured, totalOnline]
+      properties:
+        bots:
+          type: array
+          items:
+            $ref: "#/components/schemas/BotInfo"
+        totalConfigured:
+          type: integer
+        totalOnline:
+          type: integer
+
+    BotStatus:
+      type: object
+      required: [inviteLink, customMessage, campaign, bots]
+      properties:
+        inviteLink:
+          type: ["string", "null"]
+        customMessage:
+          type: ["string", "null"]
+        campaign:
+          $ref: "#/components/schemas/CampaignStats"
+        bots:
+          $ref: "#/components/schemas/BotList"
+
+    LogEntry:
+      type: object
+      required: [time, userId, username, status, botIndex]
+      properties:
+        time:
+          type: string
+        userId:
+          type: string
+        username:
+          type: string
+        status:
+          type: string
+          enum: [sent, skipped, failed]
+        botIndex:
+          type: integer
+        error:
+          type: ["string", "null"]
+
+    LogResponse:
+      type: object
+      required: [entries, total, sent, skipped, failed]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/LogEntry"
+        total:
+          type: integer
+        sent:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
+
+    InviteLinkInput:
+      type: object
+      required: [link]
+      properties:
+        link:
+          type: string
+
+    CustomMessageInput:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    AddBotInput:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string

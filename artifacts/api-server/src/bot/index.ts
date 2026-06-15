@@ -11,6 +11,7 @@ import {
 import { logger } from "../lib/logger.js";
 import { loadState } from "./storage.js";
 import { initWorkers } from "./workers.js";
+import { setDiscordClient } from "./client-ref.js";
 import { handleHelp } from "./commands/help.js";
 import { handleSetInvite } from "./commands/setinvite.js";
 import { handleSetMessage } from "./commands/setmessage.js";
@@ -18,6 +19,7 @@ import { handleStartDm } from "./commands/startdm.js";
 import { handleStopDm } from "./commands/stopdm.js";
 import { handleStatus } from "./commands/status.js";
 import { handleAddBot } from "./commands/addbot.js";
+import { handleRemoveBot } from "./commands/removebot.js";
 import { handleBots } from "./commands/bots.js";
 import { handleLog } from "./commands/log.js";
 
@@ -47,6 +49,13 @@ const slashCommands = [
     .setDescription("Add a worker bot token (up to 3 extra bots) — response is private")
     .addStringOption((o) =>
       o.setName("token").setDescription("Bot token from Discord Developer Portal").setRequired(true)
+    ),
+
+  new SlashCommandBuilder()
+    .setName("removebot")
+    .setDescription("Remove a worker bot by index")
+    .addIntegerOption((o) =>
+      o.setName("index").setDescription("Worker bot index (1 = first worker added)").setRequired(true).setMinValue(1)
     ),
 
   new SlashCommandBuilder()
@@ -104,17 +113,15 @@ async function handleSlash(
     return handleSetMessage(interaction, interaction.options.getString("text", true));
   if (commandName === "addbot")
     return handleAddBot(interaction, interaction.options.getString("token", true));
+  if (commandName === "removebot")
+    return handleRemoveBot(interaction, interaction.options.getInteger("index", true));
   if (commandName === "bots") return handleBots(interaction);
   if (commandName === "startdm") return handleStartDm(interaction, primaryClient);
   if (commandName === "stopdm") return handleStopDm(interaction);
   if (commandName === "status") return handleStatus(interaction);
   if (commandName === "log") {
     const filter = interaction.options.getString("filter") as
-      | "sent"
-      | "skipped"
-      | "failed"
-      | "all"
-      | null;
+      | "sent" | "skipped" | "failed" | "all" | null;
     return handleLog(interaction, filter ?? "all");
   }
 }
@@ -139,6 +146,7 @@ export async function startBot(): Promise<void> {
 
   client.once("ready", async (c) => {
     logger.info({ tag: c.user.tag }, "Primary bot logged in");
+    setDiscordClient(client);
     await registerSlashCommands(token, c.user.id);
 
     const state = await loadState();
@@ -177,6 +185,10 @@ export async function startBot(): Promise<void> {
       if (command === "setinvite") return void handleSetInvite(message, args.join(" "));
       if (command === "setmessage") return void handleSetMessage(message, args.join(" "));
       if (command === "addbot") return void handleAddBot(message, args.join(" "));
+      if (command === "removebot") {
+        const idx = parseInt(args[0] ?? "", 10);
+        return void handleRemoveBot(message, isNaN(idx) ? 0 : idx);
+      }
       if (command === "bots") return void handleBots(message);
       if (command === "startdm") return void handleStartDm(message, client);
       if (command === "stopdm") return void handleStopDm(message);
@@ -184,10 +196,7 @@ export async function startBot(): Promise<void> {
       if (command === "log") {
         const filter = args[0] as "sent" | "skipped" | "failed" | "all" | undefined;
         const validFilters = ["sent", "skipped", "failed", "all"];
-        return void handleLog(
-          message,
-          filter && validFilters.includes(filter) ? filter : "all"
-        );
+        return void handleLog(message, filter && validFilters.includes(filter) ? filter : "all");
       }
     } catch (err) {
       logger.error({ err, command }, "Prefix command error");
