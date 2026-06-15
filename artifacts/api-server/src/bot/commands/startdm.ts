@@ -1,15 +1,18 @@
 import {
   type ChatInputCommandInteraction,
+  type Client,
   Message,
   type Guild,
   PermissionFlagsBits,
 } from "discord.js";
 import { loadState } from "../storage.js";
 import { startCampaign, isRunning } from "../campaign.js";
+import { getWorkerClients, getWorkerCount } from "../workers.js";
 import { logger } from "../../lib/logger.js";
 
 export async function handleStartDm(
-  ctx: ChatInputCommandInteraction | Message
+  ctx: ChatInputCommandInteraction | Message,
+  primaryClient: Client
 ): Promise<void> {
   const member =
     ctx instanceof Message ? ctx.member : ctx.guild?.members.cache.get(ctx.user.id);
@@ -26,8 +29,7 @@ export async function handleStartDm(
   }
 
   if (isRunning()) {
-    const msg =
-      "A DM campaign is already running. Use `/stopdm` or `!stopdm` to stop it first.";
+    const msg = "A campaign is already running. Use `/stopdm` to stop it first.";
     if (ctx instanceof Message) await ctx.reply(msg);
     else await ctx.reply({ content: msg, ephemeral: true });
     return;
@@ -36,8 +38,7 @@ export async function handleStartDm(
   const state = await loadState();
 
   if (!state.inviteLink) {
-    const msg =
-      "No invite link set. Use `/setinvite <link>` or `!setinvite <link>` first.";
+    const msg = "No invite link set. Use `/setinvite <link>` first.";
     if (ctx instanceof Message) await ctx.reply(msg);
     else await ctx.reply({ content: msg, ephemeral: true });
     return;
@@ -51,21 +52,28 @@ export async function handleStartDm(
     return;
   }
 
+  const workerClients = getWorkerClients();
+  const totalBots = 1 + workerClients.length;
+  const eta = Math.ceil((2000 / totalBots) * 1.2 / 60);
+
   const msg =
-    `Starting DM campaign!\n` +
+    `🚀 **Starting DM campaign!**\n` +
     `Invite link: <${state.inviteLink}>\n` +
-    `Fetching members... this may take a moment.\n\n` +
-    `Use \`/status\` to check progress, \`/stopdm\` to stop.`;
+    `Active bots: **${totalBots}** (${workerClients.length > 0 ? `1 primary + ${workerClients.length} worker(s)` : "1 primary only — use \`/addbot\` to add more"})\n` +
+    `Estimated time for 2000 members: **~${eta} min**\n\n` +
+    `Members will be split evenly across all bots. Use \`/status\` to track progress.`;
 
   if (ctx instanceof Message) await ctx.reply(msg);
-  else await ctx.reply({ content: msg, ephemeral: false });
+  else await ctx.reply({ content: msg });
 
-  startCampaign(guild, state.inviteLink, state.customMessage).catch((err) => {
-    logger.error({ err }, "Campaign error");
-    if (ctx.channel && "send" in ctx.channel) {
-      ctx.channel
-        .send(`Campaign error: ${err instanceof Error ? err.message : String(err)}`)
-        .catch(() => {});
+  startCampaign(guild, primaryClient, workerClients, state.inviteLink, state.customMessage).catch(
+    (err) => {
+      logger.error({ err }, "Campaign error");
+      if (ctx.channel && "send" in ctx.channel) {
+        ctx.channel
+          .send(`❌ Campaign error: ${err instanceof Error ? err.message : String(err)}`)
+          .catch(() => {});
+      }
     }
-  });
+  );
 }

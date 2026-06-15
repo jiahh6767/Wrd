@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 
-const DATA_DIR = process.env["DATA_DIR"] || join(process.cwd(), "data");
+export const DATA_DIR = process.env["DATA_DIR"] || join(process.cwd(), "data");
 const STATE_FILE = join(DATA_DIR, "state.json");
 
 export interface CampaignStats {
@@ -18,12 +18,14 @@ export interface BotState {
   inviteLink: string | null;
   customMessage: string | null;
   lastCampaign: CampaignStats | null;
+  workerTokens: string[];
 }
 
 const defaultState: BotState = {
   inviteLink: null,
   customMessage: null,
   lastCampaign: null,
+  workerTokens: [],
 };
 
 export async function loadState(): Promise<BotState> {

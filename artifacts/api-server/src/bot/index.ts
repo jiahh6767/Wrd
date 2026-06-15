@@ -9,12 +9,17 @@ import {
   type Interaction,
 } from "discord.js";
 import { logger } from "../lib/logger.js";
+import { loadState } from "./storage.js";
+import { initWorkers } from "./workers.js";
 import { handleHelp } from "./commands/help.js";
 import { handleSetInvite } from "./commands/setinvite.js";
 import { handleSetMessage } from "./commands/setmessage.js";
 import { handleStartDm } from "./commands/startdm.js";
 import { handleStopDm } from "./commands/stopdm.js";
 import { handleStatus } from "./commands/status.js";
+import { handleAddBot } from "./commands/addbot.js";
+import { handleBots } from "./commands/bots.js";
+import { handleLog } from "./commands/log.js";
 
 const PREFIX = process.env["BOT_PREFIX"] || "!";
 
@@ -34,8 +39,19 @@ const slashCommands = [
     .setName("setmessage")
     .setDescription("Set a custom DM message (invite link is appended automatically)")
     .addStringOption((o) =>
-      o.setName("text").setDescription("Custom message text (max 1500 chars)").setRequired(true)
+      o.setName("text").setDescription("Custom message text").setRequired(true)
     ),
+
+  new SlashCommandBuilder()
+    .setName("addbot")
+    .setDescription("Add a worker bot token (up to 3 extra bots) — response is private")
+    .addStringOption((o) =>
+      o.setName("token").setDescription("Bot token from Discord Developer Portal").setRequired(true)
+    ),
+
+  new SlashCommandBuilder()
+    .setName("bots")
+    .setDescription("Show all connected bots and their status"),
 
   new SlashCommandBuilder()
     .setName("startdm")
@@ -48,6 +64,22 @@ const slashCommands = [
   new SlashCommandBuilder()
     .setName("status")
     .setDescription("Show current campaign progress"),
+
+  new SlashCommandBuilder()
+    .setName("log")
+    .setDescription("Show recent DM log entries")
+    .addStringOption((o) =>
+      o
+        .setName("filter")
+        .setDescription("Filter by result type")
+        .setRequired(false)
+        .addChoices(
+          { name: "All", value: "all" },
+          { name: "Sent", value: "sent" },
+          { name: "Skipped (DMs off)", value: "skipped" },
+          { name: "Failed", value: "failed" }
+        )
+    ),
 ].map((cmd) => cmd.toJSON());
 
 async function registerSlashCommands(token: string, clientId: string): Promise<void> {
@@ -60,18 +92,31 @@ async function registerSlashCommands(token: string, clientId: string): Promise<v
   }
 }
 
-async function handleSlash(interaction: ChatInputCommandInteraction): Promise<void> {
+async function handleSlash(
+  interaction: ChatInputCommandInteraction,
+  primaryClient: Client
+): Promise<void> {
   const { commandName } = interaction;
   if (commandName === "help") return handleHelp(interaction);
-  if (commandName === "setinvite") {
+  if (commandName === "setinvite")
     return handleSetInvite(interaction, interaction.options.getString("link", true));
-  }
-  if (commandName === "setmessage") {
+  if (commandName === "setmessage")
     return handleSetMessage(interaction, interaction.options.getString("text", true));
-  }
-  if (commandName === "startdm") return handleStartDm(interaction);
+  if (commandName === "addbot")
+    return handleAddBot(interaction, interaction.options.getString("token", true));
+  if (commandName === "bots") return handleBots(interaction);
+  if (commandName === "startdm") return handleStartDm(interaction, primaryClient);
   if (commandName === "stopdm") return handleStopDm(interaction);
   if (commandName === "status") return handleStatus(interaction);
+  if (commandName === "log") {
+    const filter = interaction.options.getString("filter") as
+      | "sent"
+      | "skipped"
+      | "failed"
+      | "all"
+      | null;
+    return handleLog(interaction, filter ?? "all");
+  }
 }
 
 export async function startBot(): Promise<void> {
@@ -93,14 +138,22 @@ export async function startBot(): Promise<void> {
   });
 
   client.once("ready", async (c) => {
-    logger.info({ tag: c.user.tag }, "Bot logged in");
+    logger.info({ tag: c.user.tag }, "Primary bot logged in");
     await registerSlashCommands(token, c.user.id);
+
+    const state = await loadState();
+    if (state.workerTokens.length > 0) {
+      logger.info({ count: state.workerTokens.length }, "Initializing saved worker bots...");
+      initWorkers(state.workerTokens).catch((err) =>
+        logger.error({ err }, "Failed to init worker bots on startup")
+      );
+    }
   });
 
   client.on("interactionCreate", async (interaction: Interaction) => {
     if (!interaction.isChatInputCommand()) return;
     try {
-      await handleSlash(interaction);
+      await handleSlash(interaction, client);
     } catch (err) {
       logger.error({ err, command: interaction.commandName }, "Slash command error");
       const msg = "An error occurred.";
@@ -121,17 +174,21 @@ export async function startBot(): Promise<void> {
 
     try {
       if (command === "help") return void handleHelp(message);
-      if (command === "setinvite") {
-        const link = args.join(" ");
-        return void handleSetInvite(message, link);
-      }
-      if (command === "setmessage") {
-        const text = args.join(" ");
-        return void handleSetMessage(message, text);
-      }
-      if (command === "startdm") return void handleStartDm(message);
+      if (command === "setinvite") return void handleSetInvite(message, args.join(" "));
+      if (command === "setmessage") return void handleSetMessage(message, args.join(" "));
+      if (command === "addbot") return void handleAddBot(message, args.join(" "));
+      if (command === "bots") return void handleBots(message);
+      if (command === "startdm") return void handleStartDm(message, client);
       if (command === "stopdm") return void handleStopDm(message);
       if (command === "status") return void handleStatus(message);
+      if (command === "log") {
+        const filter = args[0] as "sent" | "skipped" | "failed" | "all" | undefined;
+        const validFilters = ["sent", "skipped", "failed", "all"];
+        return void handleLog(
+          message,
+          filter && validFilters.includes(filter) ? filter : "all"
+        );
+      }
     } catch (err) {
       logger.error({ err, command }, "Prefix command error");
       await message.reply("An error occurred.").catch(() => {});
